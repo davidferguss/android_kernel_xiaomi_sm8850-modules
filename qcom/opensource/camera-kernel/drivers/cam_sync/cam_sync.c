@@ -114,7 +114,8 @@ static int cam_sync_create_util(
 
 		/* Association refcnt for non-import cases */
 		if (dma_sync_create_info->sync_created_with_dma) {
-			rc = cam_dma_fence_get_put_ref(true, row->dma_fence_info.dma_fence_row_idx);
+			rc = cam_dma_fence_get_put_ref(true,
+				row->dma_fence_info.dma_fence_row_idx, NULL);
 			if (rc)
 				CAM_ERR(CAM_SYNC,
 					"Failed to getref on dma fence idx: %u fd: %d sync_obj: %d rc: %d",
@@ -532,6 +533,7 @@ int cam_sync_merge(int32_t *sync_obj, uint32_t num_objs, int32_t *merged_obj)
 		CAM_ERR(CAM_SYNC, "Error: Unable to init row at idx = %ld",
 			idx);
 		clear_bit(idx, sync_dev->bitmap);
+		spin_unlock_bh(&sync_dev->row_spinlocks[idx]);
 		return -EINVAL;
 	}
 	CAM_DBG(CAM_SYNC, "Init row at idx:%ld to merge objects", idx);
@@ -1356,7 +1358,7 @@ static int cam_generic_fence_handle_dma_import(
 			fence_cfg->reason_code = rc;
 
 			/* put on the import refcnt */
-			cam_dma_fence_get_put_ref(false, dma_fence_row_idx);
+			cam_dma_fence_get_put_ref(false, dma_fence_row_idx, fence);
 			goto out_copy;
 		}
 
